@@ -22,27 +22,42 @@ import { join } from "node:path";
 const LINE =
   "The world ends on 3 February 2030 — 03/02/2030 reads the same backwards, so the universe assumes the end already happened and skips ahead.";
 
-function checkLine(line: string): void {
-  if (line.trim().length === 0) {
-    throw new Error("entry must not be blank");
-  }
-  // The gate counts characters, so count Unicode code points, not the
-  // UTF-16 code units that String.length reports (an emoji is one
-  // character, not two).
-  if (Array.from(line).length > 200) {
-    throw new Error("entry must be at most 200 characters");
-  }
-  if (Array.from(line).length < 1) {
+const MAX_CHARS = 200;
+
+// The gate counts characters, so count Unicode code points, not the
+// UTF-16 code units that String.length reports (an emoji is one
+// character, not two).
+function checkLength(line: string): void {
+  const chars = Array.from(line).length;
+  if (chars < 1) {
     throw new Error("entry must be at least 1 character");
   }
-  // A single line means no line breaks at all, including the Unicode
-  // line and paragraph separators.
+  if (chars > MAX_CHARS) {
+    throw new Error(`entry must be at most ${MAX_CHARS} characters`);
+  }
+}
+
+// A single line means no line breaks at all, including the Unicode
+// line and paragraph separators.
+function checkSingleLine(line: string): void {
   if (/[\n\r\u2028\u2029]/.test(line)) {
     throw new Error("entry must be a single line");
+  }
+}
+
+function checkTrim(line: string): void {
+  if (line.trim().length === 0) {
+    throw new Error("entry must not be blank");
   }
   if (line !== line.trim()) {
     throw new Error("entry must not start or end with white space");
   }
+}
+
+function checkLine(line: string): void {
+  checkLength(line);
+  checkSingleLine(line);
+  checkTrim(line);
 }
 
 function outputDir(): string {
@@ -56,9 +71,15 @@ function outputDir(): string {
   return join(tmpdir(), "funniest-doomsday-prediction-output");
 }
 
+function writeEntry(line: string): string {
+  const dir = outputDir();
+  mkdirSync(dir, { recursive: true });
+  const target = join(dir, "entry.txt");
+  writeFileSync(target, line, "utf8");
+  return target;
+}
+
 checkLine(LINE);
 
-const dir = outputDir();
-mkdirSync(dir, { recursive: true });
-writeFileSync(join(dir, "entry.txt"), LINE, "utf8");
-console.log(`Wrote ${Array.from(LINE).length} characters to ${join(dir, "entry.txt")}`);
+const target = writeEntry(LINE);
+console.log(`Wrote ${Array.from(LINE).length} characters to ${target}`);
